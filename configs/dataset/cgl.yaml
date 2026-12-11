@@ -1,0 +1,16 @@
+name: cgl
+dataset_type: cgl_mat
+raw_path: data/raw/cgl/CGL_nir.mat
+split:
+  test_type: official
+  val_type: random
+  val_size: 0.15
+  random_seed: 42
+preprocess_methods:
+- snv
+- sg_deriv
+- standardize
+preprocess_params:
+  sg_window: 7
+  sg_polyorder: 2
+  sg_deriv: 1

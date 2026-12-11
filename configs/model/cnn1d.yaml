@@ -1,0 +1,6 @@
+name: cnn1d
+base_channels: 16
+num_layers: 4
+kernel_size: 5
+dropout: 0.1
+head_dropout: 0.2

@@ -1,0 +1,3 @@
+name: plsr
+n_components: 10    # 潜变量数，可根据验证集调优
+scale: false        # 预处理已标准化，关闭内部缩放

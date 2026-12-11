@@ -1,0 +1,2 @@
+name: pcr
+n_components: 15    # 主成分数，通常比PLSR多一些

@@ -1,0 +1,5 @@
+name: svr
+kernel: rbf
+C: 1.0
+gamma: scale
+epsilon: 0.1

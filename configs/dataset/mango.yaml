@@ -1,0 +1,19 @@
+name: mango
+dataset_type: mango_csv
+raw_path: data/raw/mango/NAnderson2020MendeleyMangoNIRData.csv
+split:
+  test_type: official_three_way
+  train_label: Cal
+  val_label: Tuning
+  test_label: Val Ext
+  val_type: random
+  val_size: 0.15
+  random_seed: 42
+preprocess_methods:
+- snv
+- sg_deriv
+- standardize
+preprocess_params:
+  sg_window: 15
+  sg_polyorder: 2
+  sg_deriv: 1

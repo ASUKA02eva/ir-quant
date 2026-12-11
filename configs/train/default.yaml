@@ -1,0 +1,37 @@
+# ============== 训练通用配置 ==============
+# 所有训练相关超参数集中管理，不同数据集/模型实验可复用
+# 修改实验参数时优先改这个文件，无需动代码
+
+# ---------- 数据加载参数 ----------
+batch_size: 32
+num_workers: 0          # Windows环境建议设0，Linux可设为CPU核心数（如4/8）
+pin_memory: true       # 使用GPU训练时设为true，加速数据到显存的传输
+drop_last: false        # 最后一个batch样本不足时是否丢弃
+
+# ---------- 训练核心参数 ----------
+max_epochs: 200         # 最大训练轮次
+seed: 42                # 全局随机种子，保证实验可复现
+loss: "mse"             # 损失函数：mse / mae / huber
+normalize_targets: true # 多目标量纲差异大时，对 y 做标准化后再算 loss
+
+# ---------- 优化器 ----------
+optimizer: "adam"       # 可选：adam / adamw / sgd
+learning_rate: 0.001    # 初始学习率
+weight_decay: 1.0e-5    # 权重衰减（L2正则）
+momentum: 0.9           # 仅SGD优化器生效
+
+# ---------- 学习率调度器 ----------
+lr_scheduler:
+  enable: true
+  type: "reduce_lr"     # 可选：reduce_lr / cosine / step
+  patience: 10          # 多少轮验证指标不提升则降学习率（reduce_lr专用）
+  factor: 0.5           # 学习率衰减比例（reduce_lr / step 用）
+  step_size: 10         # 每隔多少轮衰减一次（step 专用）
+  min_lr: 1.0e-6        # 学习率下限（reduce_lr / cosine 用）
+
+# ---------- 早停机制 ----------
+early_stop:
+  enable: true
+  patience: 30          # 多少轮验证指标无提升则终止训练
+  monitor: "val_rmse"   # 监控指标：val_rmse / val_r2 / val_mae
+  mode: "min"           # min=指标越小越好；max=指标越大越好

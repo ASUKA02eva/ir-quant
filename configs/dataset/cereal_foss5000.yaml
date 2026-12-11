@@ -1,0 +1,20 @@
+name: cereal_foss5000
+dataset_type: cereal_csv
+file_list:
+- data/raw/cereal/foss5000/Barely_sensAIfood_UnivCordoba_v2.csv
+- data/raw/cereal/foss5000/Maize_sensAIfood_UnivCordoba_v2.csv
+- data/raw/cereal/foss5000/Wheat_sensAIfood_UnivCordoba_v2.csv
+split:
+  test_type: stratified
+  test_size: 0.2
+  val_type: random
+  val_size: 0.15
+  random_seed: 42
+preprocess_methods:
+- snv
+- sg_deriv
+- standardize
+preprocess_params:
+  sg_window: 15
+  sg_polyorder: 2
+  sg_deriv: 1

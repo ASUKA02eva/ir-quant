@@ -1,0 +1,18 @@
+name: corn_m5
+dataset_type: corn_mat
+raw_path: data/raw/corn/corn.mat
+instrument: m5
+split:
+  test_type: random
+  test_size: 0.2
+  val_type: random
+  val_size: 0.15
+  random_seed: 42
+preprocess_methods:
+- snv
+- sg_deriv
+- standardize
+preprocess_params:
+  sg_window: 15
+  sg_polyorder: 2
+  sg_deriv: 1

@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+*.egg-info/
+.eggs/
+.pytest_cache/
+.ipynb_checkpoints/
+.mypy_cache/
+.ruff_cache/
+
+# 环境
+.venv/
+venv/
+env/
+.env
+
+# 数据和实验输出
+data/raw/
+data/interim/
+data/processed/
+outputs/
+
+# 日志和临时文件
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
