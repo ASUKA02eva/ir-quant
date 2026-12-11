@@ -339,6 +339,12 @@ pip install -e .
 
 > `requirements.txt` 会从 `https://download.pytorch.org/whl/cu126` 下载 `torch==2.7.1+cu126`（约 2.7 GB）。如果使用其他 CUDA 版本，需要同时替换文件顶部的 cu126 index 和 torch 版本。PLSR/PCR/SVR 是 sklearn CPU 实现，不需要 CUDA。
 
+国内网络下载慢时，可以显式使用清华镜像（`requirements.txt` 里的 PyTorch extra index 仍然有效）：
+
+```bash
+pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+```
+
 安装后自检：
 
 ```bash
