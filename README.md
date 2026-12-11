@@ -315,10 +315,14 @@ ir-quant/
 ```bash
 conda create -n ir-quant python=3.12.7 -y
 conda activate ir-quant
+conda env config vars set PYTHONNOUSERSITE=1
+conda activate ir-quant
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 pip install -e .
 ```
+
+> Windows 上 conda 环境默认可能把用户级 `%APPDATA%\Python\Python312\site-packages` 加进 `sys.path`，导致 base 环境里的 `openai`、`selenium` 等包泄漏进来，`pip check` 报一堆“缺少依赖”。设置 `PYTHONNOUSERSITE=1` 可以隔离用户级包；如果已经装过，重新激活环境后再执行一次安装即可。
 
 ### 或使用 venv
 
