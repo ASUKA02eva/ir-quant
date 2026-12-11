@@ -1,2 +1,10 @@
 -r requirements.txt
+
+# Tests and static checks
 pytest==7.4.4
+pyflakes==3.2.0
+
+# pytest runtime dependencies (packaging is already in requirements.txt)
+colorama==0.4.6
+iniconfig==1.1.1
+pluggy==1.0.0

@@ -68,8 +68,8 @@ ir-quant/
 | `test.py` | 评估薄入口，把命令行参数交给 `src/ir_quant/test.py`。 |
 | `infer.py` | 推理薄入口，把命令行参数交给 `src/ir_quant/infer.py`。 |
 | `pyproject.toml` | setuptools 包配置、包发现路径和 pytest 的 `pythonpath=src`。 |
-| `requirements.txt` | 运行依赖：torch、numpy、pandas、scipy、scikit-learn、joblib、PyYAML、matplotlib、openpyxl。 |
-| `requirements-dev.txt` | 开发/测试依赖，目前主要是 pytest。 |
+| `requirements.txt` | 运行依赖完整清单：Python 3.12 + CUDA 12.6 版 torch、numpy、pandas、scipy、scikit-learn、joblib、PyYAML、matplotlib、openpyxl 及其运行时依赖。 |
+| `requirements-dev.txt` | 开发/测试依赖：pytest、pyflakes 及其运行时依赖。 |
 
 ### `configs/`
 
@@ -298,7 +298,34 @@ ir-quant/
 
 ## 环境
 
+当前开发/验证环境：
+
+| 项目 | 版本 |
+|---|---|
+| Python | 3.12.7 |
+| 系统 | Windows 11 x64 |
+| GPU | NVIDIA GeForce RTX 4070 |
+| CUDA | 12.6（PyTorch 自带 CUDA 运行时） |
+| PyTorch | 2.7.1+cu126 |
+
+`requirements.txt` 已固定全部运行时依赖及其版本，并包含 CUDA 12.6 版 PyTorch 的官方 index。`requirements-dev.txt` 在此基础上增加 pytest 和 pyflakes。
+
+### 新建 conda 环境（推荐）
+
 ```bash
+conda create -n ir-quant python=3.12.7 -y
+conda activate ir-quant
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+pip install -e .
+```
+
+### 或使用 venv
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 pip install -e .
 ```
@@ -310,7 +337,17 @@ pip install -r requirements-dev.txt
 pip install -e .
 ```
 
-`requirements.txt` 固定了当前开发环境的主要版本。CUDA 版 PyTorch 请按官方安装命令安装。
+> `requirements.txt` 会从 `https://download.pytorch.org/whl/cu126` 下载 `torch==2.7.1+cu126`（约 2.7 GB）。如果使用其他 CUDA 版本，需要同时替换文件顶部的 cu126 index 和 torch 版本。PLSR/PCR/SVR 是 sklearn CPU 实现，不需要 CUDA。
+
+安装后自检：
+
+```bash
+python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
+python -m pip check
+python -m pytest -q tests
+```
+
+预期输出中 `torch.cuda.is_available()` 为 `True`，`pip check` 无冲突。
 
 ## 数据
 
