@@ -14,86 +14,287 @@
 
 ## 项目结构
 
+### 目录总览
+
 ```text
 ir-quant/
-├── src/
-│   └── ir_quant/
-│       ├── __init__.py
-│       ├── main.py              # 统一训练入口
-│       ├── test.py              # 统一评估入口
-│       ├── infer.py             # 统一推理入口
-│       ├── config/              # 路径、YAML 加载、配置校验
-│       ├── data/
-│       │   ├── readers/
-│       │   ├── build.py
-│       │   ├── dataset.py
-│       │   ├── dataloader.py
-│       │   ├── paths.py
-│       │   ├── pipeline.py
-│       │   ├── preprocess.py
-│       │   ├── splits.py
-│       │   └── transforms.py
-│       ├── models/
-│       │   ├── cnn1d.py         # cnn1d 模型
-│       │   ├── plsr.py
-│       │   ├── pcr.py
-│       │   ├── svr.py
-│       │   ├── registry.py      # 模型名 → 后端/checkpoint
-│       │   ├── build_model.py
-│       │   ├── backbone/
-│       │   └── head/
-│       ├── training/
-│       │   ├── trainer.py       # 统一训练入口
-│       │   ├── torch_trainer.py
-│       │   ├── sklearn_trainer.py
-│       │   ├── checkpoint.py
-│       │   ├── logger.py
-│       │   └── seed.py
-│       ├── evaluation/
-│       │   ├── evaluator.py     # 统一评估入口
-│       │   ├── torch_evaluator.py
-│       │   ├── sklearn_evaluator.py
-│       │   ├── metrics.py
-│       │   └── plots.py
-│       ├── inference/
-│       │   ├── predictor.py     # 统一推理入口
-│       │   ├── torch_predictor.py
-│       │   ├── sklearn_predictor.py
-│       │   ├── spectrum_io.py
-│       │   ├── true_values.py
-│       │   └── report.py
-│       ├── experiment/
-│       ├── batch/
-│       └── utils/
-├── main.py / train.py / test.py / infer.py   # 薄入口，委托给 ir_quant
-├── configs/
-│   ├── base.yaml
-│   ├── dataset/
-│   ├── model/                   # cnn1d / plsr / pcr / svr
-│   └── train/
-│       ├── default.yaml
-│       └── <dataset>.yaml
-├── data/
-│   ├── raw/
-│   ├── interim/
-│   │   └── _cross_instrument/
-│   └── processed/
-├── scripts/
-│   ├── preprocess.py
-│   ├── batch_runner.py
-│   ├── smoke_dataloaders.py
-│   ├── audit_cross_instrument.py
-│   └── ablation.sh
-├── tests/
-├── docs/
-│   ├── datasets.md
-│   ├── cross_instrument.md
-│   └── migration.md
-├── outputs/
-├── pyproject.toml
-├── requirements.txt
-└── requirements-dev.txt
+├── src/ir_quant/              # 核心 Python 包
+│   ├── config/                # 配置加载、路径、字段校验
+│   ├── data/                  # 数据读取、划分、预处理、Dataset/DataLoader
+│   ├── models/                # cnn1d / plsr / pcr / svr 及 backbone/head
+│   ├── training/              # 统一训练入口 + torch/sklearn 训练实现
+│   ├── evaluation/            # 统一评估入口 + 指标/绘图
+│   ├── inference/             # 统一推理入口 + 光谱读取/报表
+│   ├── experiment/            # 实验目录、配置备份、实验查找
+│   ├── batch/                 # 批量流水线
+│   ├── utils/                 # 设备解析 + 旧路径兼容
+│   ├── main.py                # 统一训练 CLI
+│   ├── test.py                # 统一评估 CLI
+│   └── infer.py               # 统一推理 CLI
+├── configs/                   # YAML 配置
+│   ├── dataset/               # 13 个数据集配置
+│   ├── model/                 # 模型超参
+│   ├── train/                 # 训练超参（default + 数据集覆盖）
+│   └── base.yaml              # 全局基础配置
+├── data/                      # 数据目录
+│   ├── raw/                   # 原始数据（本地，不提交）
+│   ├── interim/               # 按仪器拆分后的中间数据（本地，不提交）
+│   ├── processed/             # 划分+预处理后的数组（本地，不提交）
+│   └── infer_samples/         # 4 个数据集的推理样例（提交）
+├── scripts/                   # 预处理、批量、审计、冒烟脚本
+├── tests/                     # pytest 测试
+├── docs/                      # 数据集/跨仪器/迁移文档
+├── outputs/                   # 实验输出（本地生成，不提交）
+├── main.py                    # 根目录训练薄入口
+├── train.py                   # 训练兼容入口
+├── test.py                    # 根目录评估薄入口
+├── infer.py                   # 根目录推理薄入口
+├── pyproject.toml             # 包安装与 pytest 配置
+├── requirements.txt           # 运行依赖
+├── requirements-dev.txt       # 开发依赖
+└── README.md                  # 本文件
 ```
+
+> `data/raw/`、`data/interim/`、`data/processed/`、`outputs/` 已加入 `.gitignore`；仓库中只保留 `data/infer_samples/` 的少量推理样例。
+
+### 根目录文件
+
+| 文件 | 作用 |
+|---|---|
+| `.gitignore` | 忽略原始/中间/处理后数据、`outputs/`、缓存和虚拟环境。 |
+| `README.md` | 项目说明、安装、数据、训练/测试/推理命令、目录结构和结果记录。 |
+| `main.py` | 训练薄入口，把命令行参数交给 `src/ir_quant/main.py`。 |
+| `train.py` | 兼容入口，导出 `TorchTrainer`、`DeepModelTrainer`、`Trainer`。 |
+| `test.py` | 评估薄入口，把命令行参数交给 `src/ir_quant/test.py`。 |
+| `infer.py` | 推理薄入口，把命令行参数交给 `src/ir_quant/infer.py`。 |
+| `pyproject.toml` | setuptools 包配置、包发现路径和 pytest 的 `pythonpath=src`。 |
+| `requirements.txt` | 运行依赖：torch、numpy、pandas、scipy、scikit-learn、joblib、PyYAML、matplotlib、openpyxl。 |
+| `requirements-dev.txt` | 开发/测试依赖，目前主要是 pytest。 |
+
+### `configs/`
+
+| 文件 | 作用 |
+|---|---|
+| `configs/base.yaml` | 全局基础配置；当前为空配置，作为 `dataset / model / train` 深度合并的起点。 |
+| `configs/dataset/cgl.yaml` | CGL 蛋白混合体系：读取 `CGL_nir.mat`，官方 test + 随机 val。 |
+| `configs/dataset/corn_m5.yaml` | 玉米 `corn.mat` 的 m5 仪器视图，随机 train/val/test。 |
+| `configs/dataset/corn_mp5.yaml` | 玉米 `corn.mat` 的 mp5 仪器视图。 |
+| `configs/dataset/corn_mp6.yaml` | 玉米 `corn.mat` 的 mp6 仪器视图。 |
+| `configs/dataset/cereal_foss5000.yaml` | 谷物 FOSS5000 的 3 个 CSV 文件列表；分层 test + 随机 val。 |
+| `configs/dataset/cereal_foss6500.yaml` | 谷物 FOSS6500 的 3 个 CSV 文件列表；随机 test/val。 |
+| `configs/dataset/marzipan_nirs1.yaml` | 杏仁蛋白软糖 `marzipanWEBdata.mat` 的 NIRS1 视图。 |
+| `configs/dataset/marzipan_nirs2.yaml` | 杏仁蛋白软糖的 NIRS2 视图。 |
+| `configs/dataset/marzipan_infraprover.yaml` | 杏仁蛋白软糖的 Infraprover 视图。 |
+| `configs/dataset/marzipan_bomem.yaml` | 杏仁蛋白软糖的 Bomem 视图。 |
+| `configs/dataset/marzipan_ia260.yaml` | 杏仁蛋白软糖的 IA260 视图（样本较少）。 |
+| `configs/dataset/mango.yaml` | 芒果 CSV；使用官方 `Cal / Tuning / Val Ext` 三段。 |
+| `configs/dataset/milk.yaml` | 牛奶 CSV；按 `Cow_ID` 分组划分，避免同一头牛跨 train/test。 |
+| `configs/model/cnn1d.yaml` | `cnn1d` 超参：通道数、层数、卷积核、dropout、head dropout。 |
+| `configs/model/plsr.yaml` | PLSR 潜变量数和是否在模型内部做 scale。 |
+| `configs/model/pcr.yaml` | PCR 的 PCA 主成分数。 |
+| `configs/model/svr.yaml` | SVR 的 kernel、C、gamma、epsilon。 |
+| `configs/model/unet1d.yaml` | `unet1d` 占位配置，backbone 尚未实现。 |
+| `configs/model/mamba1d.yaml` | `mamba1d` 占位配置，backbone 尚未实现。 |
+| `configs/train/default.yaml` | 通用训练超参：batch、epoch、seed、loss、优化器、学习率、调度器、早停、target normalization。 |
+| `configs/train/cgl.yaml` | CGL 数据集覆盖：`batch_size: 16`。 |
+| `configs/train/corn_m5.yaml` | corn m5 数据集覆盖：`batch_size: 8`。 |
+| `configs/train/corn_mp5.yaml` | corn mp5 数据集覆盖：`batch_size: 8`。 |
+| `configs/train/corn_mp6.yaml` | corn mp6 数据集覆盖：`batch_size: 8`。 |
+| `configs/train/cereal_foss5000.yaml` | cereal FOSS5000 数据集覆盖：`batch_size: 64`。 |
+| `configs/train/cereal_foss6500.yaml` | cereal FOSS6500 数据集覆盖：`batch_size: 8`。 |
+| `configs/train/marzipan_nirs1.yaml` | marzipan NIRS1 数据集覆盖：`batch_size: 8`。 |
+| `configs/train/marzipan_nirs2.yaml` | marzipan NIRS2 数据集覆盖：`batch_size: 8`。 |
+| `configs/train/marzipan_infraprover.yaml` | marzipan Infraprover 数据集覆盖：`batch_size: 8`。 |
+| `configs/train/marzipan_bomem.yaml` | marzipan Bomem 数据集覆盖：`batch_size: 8`。 |
+| `configs/train/marzipan_ia260.yaml` | marzipan IA260 数据集覆盖：`batch_size: 8`。 |
+| `configs/train/mango.yaml` | mango 数据集覆盖：`batch_size: 64`。 |
+| `configs/train/milk.yaml` | milk 数据集覆盖：`batch_size: 64`。 |
+
+### `data/`
+
+| 路径/文件 | 作用 |
+|---|---|
+| `data/raw/` | 原始数据，只读；本地保留，不提交。 |
+| `data/interim/` | 按仪器拆分后的未预处理数据，以及 `split.json`、`meta.npy`、`dataset_config.yaml`；不提交。 |
+| `data/processed/` | 应用 split 和预处理后的 `X_train/val/test.npy`、`y_*.npy`、`preprocess_params.npy` 等；不提交。 |
+| `data/infer_samples/cgl.csv` / `cgl.npy` / `cgl_true.json` | CGL 推理样例的 CSV、NumPy 数组和真实值。 |
+| `data/infer_samples/corn_m5.csv` / `corn_m5.npy` / `corn_m5_true.json` | 玉米 m5 推理样例及真实值。 |
+| `data/infer_samples/milk.csv` / `milk.npy` / `milk_true.json` | 牛奶推理样例及真实值。 |
+| `data/infer_samples/cereal_foss5000.csv` / `cereal_foss5000.npy` / `cereal_foss5000_true.json` | 谷物 FOSS5000 推理样例及真实值。 |
+
+### `docs/`
+
+| 文件 | 作用 |
+|---|---|
+| `docs/datasets.md` | 数据集清单、来源、仪器和划分说明。 |
+| `docs/cross_instrument.md` | 同一对象多仪器数据的对齐规则和样本 ID 约定。 |
+| `docs/migration.md` | 数据集 ID、模型命名、代码布局和旧实验的迁移记录。 |
+
+### `scripts/`
+
+| 文件 | 作用 |
+|---|---|
+| `scripts/preprocess.py` | 预处理 CLI 薄入口，委托 `ir_quant.data.preprocess`。 |
+| `scripts/batch_runner.py` | 一个模型 × 多个数据集的批量预处理/训练/测试/推理入口。 |
+| `scripts/audit_cross_instrument.py` | 审计 interim 数据中跨仪器样本 ID、split、标签是否一致，可写 manifest。 |
+| `scripts/smoke_dataloaders.py` | DataLoader 冒烟检查：打印各 split 样本数、batch 形状和数值范围。 |
+| `scripts/ablation.sh` | 消融实验脚本占位，目前为空。 |
+
+### `src/ir_quant/` 顶层
+
+| 文件 | 作用 |
+|---|---|
+| `src/ir_quant/__init__.py` | 包版本号。 |
+| `src/ir_quant/main.py` | 统一训练 CLI：加载配置、创建实验目录、按后端构建设备/模型并训练。 |
+| `src/ir_quant/test.py` | 统一评估 CLI：按 `-m` + `-d` 查找实验并调用 evaluator。 |
+| `src/ir_quant/infer.py` | 统一推理 CLI：查找实验和默认光谱文件，调用 predictor。 |
+
+### `src/ir_quant/config/`
+
+| 文件 | 作用 |
+|---|---|
+| `config/__init__.py` | 统一导出配置加载、路径常量和配置校验函数。 |
+| `config/loader.py` | `load_yaml`、`deep_merge`、`load_train_config`、`load_training_config`。 |
+| `config/paths.py` | `PROJECT_ROOT`、`CONFIGS_DIR`、raw/interim/processed/outputs 路径及路径解析。 |
+| `config/schema.py` | 校验 dataset/model/train 配置的必填字段、类型和取值范围。 |
+
+### `src/ir_quant/data/`
+
+| 文件 | 作用 |
+|---|---|
+| `data/__init__.py` | 导出数据构建、`SpectralDataset` 和 `get_dataloaders`。 |
+| `data/build.py` | 从 raw 构建 interim 和 processed 数据，保存 split、meta 和配置备份。 |
+| `data/dataset.py` | `SpectralDataset`：读取 processed 的 npy，输出 `[1, 波长数]` 光谱和标签。 |
+| `data/dataloader.py` | 根据 dataset/train 配置构建 train/val/test DataLoader。 |
+| `data/paths.py` | 兼容入口，转发 `config.paths` 的路径常量，避免旧代码失效。 |
+| `data/pipeline.py` | 预处理流水线：训练集拟合 SNV/SG/标准化参数，val/test 复用。 |
+| `data/preprocess.py` | 预处理 CLI 主逻辑，支持 `-d` 和 `--stage interim/processed/all`。 |
+| `data/splits.py` | official、random、group、stratified、official_three_way 划分及索引映射。 |
+| `data/transforms.py` | SNV、MSC、Savitzky–Golay、standardize、minmax 和单条推理预处理。 |
+
+### `src/ir_quant/data/readers/`
+
+| 文件 | 作用 |
+|---|---|
+| `readers/__init__.py` | 导出各数据集读取器。 |
+| `readers/cereal.py` | 读取并合并谷物 FOSS 的多个 CSV 文件。 |
+| `readers/cgl.py` | 读取 CGL 的 `CGL_nir.mat`，拆出 cal/test 和元数据。 |
+| `readers/corn.py` | 读取 `corn.mat`，按 `m5/mp5/mp6` 选择仪器光谱。 |
+| `readers/mango.py` | 读取芒果 CSV，保留官方 split 标签和样本元数据。 |
+| `readers/marzipan.py` | 读取 `marzipanWEBdata.mat` 的多个仪器 setup。 |
+| `readers/matlab.py` | MATLAB 结构解析工具和 `MatlabReadError`。 |
+| `readers/milk.py` | 读取牛奶 CSV，返回光谱、标签和 `Cow_ID` 分组信息。 |
+
+### `src/ir_quant/models/`
+
+| 文件 | 作用 |
+|---|---|
+| `models/__init__.py` | 导出 `build_model`、registry 和 `ModelSpec`。 |
+| `models/build_model.py` | 按 `model.name` 统一构建模型。 |
+| `models/cnn1d.py` | 组装 `CNN1DBackbone` 和 `RegressionHead`。 |
+| `models/plsr.py` | PLSR 的 sklearn 包装器（CPU）。 |
+| `models/pcr.py` | PCR 的 sklearn 包装器：PCA + 线性回归（CPU）。 |
+| `models/svr.py` | 多输出 SVR 的 sklearn 包装器（CPU）。 |
+| `models/model_io.py` | sklearn 模型的 joblib 保存/加载。 |
+| `models/registry.py` | 模型名到 backend、构建函数和 checkpoint 文件名的映射。 |
+
+### `src/ir_quant/models/backbone/` 与 `head/`
+
+| 文件 | 作用 |
+|---|---|
+| `backbone/__init__.py` | 导出 `CNN1DBackbone`。 |
+| `backbone/cnn1d.py` | 1D 卷积 + BatchNorm + ReLU + MaxPool + Dropout 主干。 |
+| `backbone/unet1d.py` | `unet1d` 占位文件，尚未实现。 |
+| `backbone/mamba1d.py` | `mamba1d` 占位文件，尚未实现。 |
+| `backbone/spectral_transformer.py` | 光谱 Transformer 占位文件，尚未实现。 |
+| `head/__init__.py` | 导出 `RegressionHead`。 |
+| `head/regression_head.py` | 全局平均池化 + Dropout + Linear 回归头。 |
+
+### `src/ir_quant/training/`
+
+| 文件 | 作用 |
+|---|---|
+| `training/__init__.py` | 导出 trainer、checkpoint、logger、seed。 |
+| `training/trainer.py` | 按模型 backend 分派 torch/sklearn 训练。 |
+| `training/torch_trainer.py` | torch 训练循环、验证、早停、学习率调度、checkpoint 和曲线。 |
+| `training/sklearn_trainer.py` | sklearn CPU 训练：`fit` 后保存 `best.pkl`。 |
+| `training/checkpoint.py` | torch checkpoint 的保存/加载。 |
+| `training/logger.py` | 训练日志：控制台 + 文件。 |
+| `training/seed.py` | Python/NumPy/PyTorch 随机种子和 cuDNN 确定性设置。 |
+
+### `src/ir_quant/evaluation/`
+
+| 文件 | 作用 |
+|---|---|
+| `evaluation/__init__.py` | 导出指标和绘图函数。 |
+| `evaluation/evaluator.py` | 按实验的 `model_config.yaml` 分派 torch/sklearn evaluator。 |
+| `evaluation/torch_evaluator.py` | torch 模型测试评估；兼容 `DeepModelEvaluator`/`Tester`。 |
+| `evaluation/sklearn_evaluator.py` | sklearn 模型测试评估。 |
+| `evaluation/metrics.py` | RMSEP、RMSE、MAE、R²、RPD，以及 pooled/macro/per-target 计算。 |
+| `evaluation/plots.py` | 训练曲线、预测-真实散点和光谱图。 |
+
+### `src/ir_quant/inference/`
+
+| 文件 | 作用 |
+|---|---|
+| `inference/__init__.py` | 导出 `build_predictor`、torch/sklearn predictor 和兼容别名。 |
+| `inference/predictor.py` | 按实验模型配置分派 torch/sklearn 推理实现。 |
+| `inference/torch_predictor.py` | torch 模型单条光谱推理；兼容 `SpectrumPredictor`/`SpectralInferencer`。 |
+| `inference/sklearn_predictor.py` | sklearn 模型单条光谱推理。 |
+| `inference/spectrum_io.py` | 读取 `.csv`/`.npy` 光谱，处理分隔符、表头、索引列和形状。 |
+| `inference/true_values.py` | 查找/读取 `<光谱名>_true.json/.npy/.csv` 真实值。 |
+| `inference/report.py` | 终端预测表、真实值对比和中文宽度对齐。 |
+
+### `src/ir_quant/experiment/`
+
+| 文件 | 作用 |
+|---|---|
+| `experiment/__init__.py` | 导出实验目录、查找和报告函数。 |
+| `experiment/workspace.py` | 创建实验目录、备份配置、保存 YAML。 |
+| `experiment/finder.py` | 按 model + dataset 查找最新或指定实验，兼容 `best.pt`/`best.pkl`。 |
+| `experiment/report.py` | 保存 `y_true.npy`、`y_pred.npy`、`test_metrics.yaml` 并画散点图。 |
+
+### `src/ir_quant/batch/`
+
+| 文件 | 作用 |
+|---|---|
+| `batch/__init__.py` | 导出 `run_batch`。 |
+| `batch/commands.py` | 拼接并执行 preprocess/main/test/infer 子进程，检查 checkpoint 和推理光谱。 |
+| `batch/manifest.py` | `manifest.json` 读写、批次目录创建/查找和汇总打印。 |
+| `batch/runner.py` | 批量流水线状态机：按 backend 解析设备并更新各数据集阶段状态。 |
+
+### `src/ir_quant/utils/`
+
+| 文件 | 作用 |
+|---|---|
+| `utils/__init__.py` | 兼容入口，导出评估指标。 |
+| `utils/device.py` | `resolve_device`：CUDA 强制检查、`auto` 回退、`cpu` 显式选择。 |
+| `utils/checkpoint.py` | 兼容入口，转发 `training.checkpoint`。 |
+| `utils/logger.py` | 兼容入口，转发 `training.logger`。 |
+| `utils/metrics.py` | 兼容入口，转发 `evaluation.metrics`。 |
+| `utils/seed.py` | 兼容入口，转发 `training.seed`。 |
+| `utils/visualization.py` | 兼容入口，转发 `evaluation.plots`。 |
+
+### `tests/`
+
+| 文件 | 作用 |
+|---|---|
+| `tests/test_batch.py` | manifest、光谱文件映射和批量 runner 状态记录。 |
+| `tests/test_config.py` | YAML 读取、深度合并、训练配置覆盖和数据路径解析。 |
+| `tests/test_cross_instrument.py` | 跨仪器样本 ID、split 和光谱块一致性。 |
+| `tests/test_dataloaders.py` | DataLoader 的 `drop_last`、一维标签、缺失目录和空配置。 |
+| `tests/test_device.py` | `resolve_device` 的 cpu/cuda/auto 和非法设备行为。 |
+| `tests/test_end_to_end.py` | 合成牛奶数据走完 preprocess → train → test → infer。 |
+| `tests/test_experiment.py` | 实验目录创建、配置备份、预测结果和绘图保存。 |
+| `tests/test_experiment_finder.py` | 最新实验查找、路径解析、`best.pt`/`best.pkl` 和 model/dataset 匹配。 |
+| `tests/test_inference_io.py` | CSV/NPY 光谱读取、真实值读取、预处理校验和对比表输出。 |
+| `tests/test_metrics.py` | RMSEP/RMSE/MAE/R²/RPD 和 accumulator 一致性。 |
+| `tests/test_models.py` | PLSR/PCR/SVR 构建、预测和未知模型报错。 |
+| `tests/test_new_datasets.py` | corn/marzipan/mango/cereal 新数据集读取和 split。 |
+| `tests/test_preprocess.py` | SNV/标准化/minmax/SG、split 无泄漏和单条推理预处理。 |
+| `tests/test_readers_matlab.py` | MATLAB 结构解包、类型校验、meta/axis 提取。 |
+| `tests/test_schema.py` | dataset/model/train 配置字段和取值范围校验。 |
+| `tests/test_trainer_helpers.py` | trainer 指标 key、早停状态和 evaluator 指标拆分。 |
 
 ## 环境
 
