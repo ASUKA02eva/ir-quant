@@ -226,6 +226,31 @@ def validate_model_config(cfg: Dict) -> Dict:
             _require_int(cfg["in_channels"], "model.in_channels", 1)
         return cfg
 
+    if name == "transformer1d":
+        _require_int(cfg.get("in_channels", 1), "model.in_channels", 1)
+        _require_int(cfg.get("patch_size", 8), "model.patch_size", 1)
+        d_model = _require_int(cfg.get("d_model", 64), "model.d_model", 1)
+        nhead = _require_int(cfg.get("nhead", 4), "model.nhead", 1)
+        if d_model % nhead != 0:
+            raise ConfigError(
+                f"model.d_model={d_model} 必须能被 model.nhead={nhead} 整除"
+            )
+        _require_int(cfg.get("num_layers", 3), "model.num_layers", 1)
+        _require_int(
+            cfg.get("dim_feedforward", 128), "model.dim_feedforward", 1
+        )
+        dropout = _require_number(
+            cfg.get("dropout", 0.1), "model.dropout", 0
+        )
+        if not dropout < 1:
+            raise ConfigError("model.dropout 必须在 [0, 1) 内")
+        head_dropout = _require_number(
+            cfg.get("head_dropout", 0.2), "model.head_dropout", 0
+        )
+        if not head_dropout < 1:
+            raise ConfigError("model.head_dropout 必须在 [0, 1) 内")
+        return cfg
+
     if name in {"plsr", "pcr"}:
         _require_int(
             cfg.get("n_components", 10), "model.n_components", 1

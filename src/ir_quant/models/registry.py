@@ -5,6 +5,7 @@ from .cnn1d import build_cnn1d
 from .pcr import build_pcr
 from .plsr import build_plsr
 from .svr import build_svr
+from .transformer1d import build_transformer1d
 
 
 @dataclass(frozen=True)
@@ -20,6 +21,12 @@ MODEL_SPECS = {
         name="cnn1d",
         backend="torch",
         build=build_cnn1d,
+        checkpoint="best.pt",
+    ),
+    "transformer1d": ModelSpec(
+        name="transformer1d",
+        backend="torch",
+        build=build_transformer1d,
         checkpoint="best.pt",
     ),
     "plsr": ModelSpec(

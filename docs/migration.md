@@ -42,13 +42,14 @@
 所有模型统一放在 `models/`，通过 `-m` 指定：
 
 - `cnn1d`
+- `transformer1d`
 - `plsr`
 - `pcr`
 - `svr`
 
 一维模型统一采用 `<name>1d` 命名，后续占位模型是 `unet1d`、`mamba1d`，不再使用 `1d<name>`。
 
-`cnn1d` 默认使用 CUDA；`plsr/pcr/svr` 使用 sklearn CPU 后端。
+`cnn1d`、`transformer1d` 默认使用 CUDA；`plsr/pcr/svr` 使用 sklearn CPU 后端。
 
 例如：`python main.py -m plsr -d cgl`。
 

@@ -33,7 +33,7 @@ def test_real_configs_pass_validation():
         "mango",
     ):
         validate_dataset_config(load_config("dataset", name))
-    for name in ("cnn1d", "plsr", "pcr", "svr"):
+    for name in ("cnn1d", "transformer1d", "plsr", "pcr", "svr"):
         validate_model_config(load_config("model", name))
     validate_train_config(load_config("train", "default"))
 
@@ -121,3 +121,15 @@ def test_sklearn_models_reject_invalid_values():
     unknown = {"name": "unknown"}
     with pytest.raises(ConfigError, match="不支持"):
         validate_model_config(unknown)
+
+
+def test_transformer1d_rejects_invalid_values():
+    cfg = load_config("model", "transformer1d")
+    cfg["nhead"] = 3
+    with pytest.raises(ConfigError, match="整除"):
+        validate_model_config(cfg)
+
+    cfg = load_config("model", "transformer1d")
+    cfg["patch_size"] = 0
+    with pytest.raises(ConfigError, match="patch_size"):
+        validate_model_config(cfg)

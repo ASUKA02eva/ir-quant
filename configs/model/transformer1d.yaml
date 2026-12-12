@@ -1,0 +1,9 @@
+name: transformer1d
+in_channels: 1
+patch_size: 8
+d_model: 64
+nhead: 4
+num_layers: 3
+dim_feedforward: 128
+dropout: 0.1
+head_dropout: 0.2

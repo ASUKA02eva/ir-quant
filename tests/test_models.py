@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+import torch
 
 from ir_quant.models import build_model
 
@@ -53,6 +54,30 @@ def test_build_svr_and_predict(toy_regression_data):
 
     assert predictions.shape == y.shape
     assert np.isfinite(predictions).all()
+
+
+@pytest.mark.parametrize("length", [19, 64, 129])
+def test_build_transformer1d_and_forward(length):
+    model = build_model(
+        {
+            "name": "transformer1d",
+            "patch_size": 8,
+            "d_model": 32,
+            "nhead": 4,
+            "num_layers": 2,
+            "dim_feedforward": 64,
+            "dropout": 0.0,
+            "head_dropout": 0.0,
+        },
+        n_targets=2,
+    )
+    model.eval()
+
+    with torch.no_grad():
+        predictions = model(torch.randn(4, 1, length))
+
+    assert predictions.shape == (4, 2)
+    assert torch.isfinite(predictions).all()
 
 
 def test_build_unknown_model_raises():

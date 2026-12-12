@@ -1,16 +1,17 @@
 # Spectral Quant Project
 
-光谱组分定量预测项目。当前实现了 `cnn1d`、`plsr`、`pcr`、`svr` 等模型的统一流程：
+光谱组分定量预测项目。当前实现了 `cnn1d`、`transformer1d`、`plsr`、`pcr`、`svr` 等模型的统一流程：
 
 - 原始数据读取与按仪器拆分；
 - interim（未预处理）与 processed（预处理后）两层数据；
 - 统一模型训练 / 评估 / 推理；
 - `cnn1d` 的训练 / 验证 / 早停 / 学习率调度；
+- `transformer1d` 的 patch embedding + TransformerEncoder 训练；
 - 官方测试集评估；
 - 单条光谱推理；
 - 指标、检查点和可视化输出。
 
-> 模型通过 `-m` 指定，例如 `cnn1d`、`plsr`、`pcr`、`svr`；`unet1d`、`mamba1d` 仍是占位模型。
+> 模型通过 `-m` 指定，例如 `cnn1d`、`transformer1d`、`plsr`、`pcr`、`svr`；`unet1d`、`mamba1d` 仍是占位模型。
 
 ## 项目结构
 
@@ -21,7 +22,7 @@ ir-quant/
 ├── src/ir_quant/              # 核心 Python 包
 │   ├── config/                # 配置加载、路径、字段校验
 │   ├── data/                  # 数据读取、划分、预处理、Dataset/DataLoader
-│   ├── models/                # cnn1d / plsr / pcr / svr 及 backbone/head
+│   ├── models/                # cnn1d / transformer1d / plsr / pcr / svr 及 backbone/head
 │   ├── training/              # 统一训练入口 + torch/sklearn 训练实现
 │   ├── evaluation/            # 统一评估入口 + 指标/绘图
 │   ├── inference/             # 统一推理入口 + 光谱读取/报表
@@ -90,6 +91,7 @@ ir-quant/
 | `configs/dataset/mango.yaml` | 芒果 CSV；使用官方 `Cal / Tuning / Val Ext` 三段。 |
 | `configs/dataset/milk.yaml` | 牛奶 CSV；按 `Cow_ID` 分组划分，避免同一头牛跨 train/test。 |
 | `configs/model/cnn1d.yaml` | `cnn1d` 超参：通道数、层数、卷积核、dropout、head dropout。 |
+| `configs/model/transformer1d.yaml` | `transformer1d` 超参：patch 大小、d_model、注意力头数、层数、FFN 维度、dropout。 |
 | `configs/model/plsr.yaml` | PLSR 潜变量数和是否在模型内部做 scale。 |
 | `configs/model/pcr.yaml` | PCR 的 PCA 主成分数。 |
 | `configs/model/svr.yaml` | SVR 的 kernel、C、gamma、epsilon。 |
@@ -192,6 +194,7 @@ ir-quant/
 | `models/__init__.py` | 导出 `build_model`、registry 和 `ModelSpec`。 |
 | `models/build_model.py` | 按 `model.name` 统一构建模型。 |
 | `models/cnn1d.py` | 组装 `CNN1DBackbone` 和 `RegressionHead`。 |
+| `models/transformer1d.py` | 组装 `Transformer1DBackbone` 和 `RegressionHead`。 |
 | `models/plsr.py` | PLSR 的 sklearn 包装器（CPU）。 |
 | `models/pcr.py` | PCR 的 sklearn 包装器：PCA + 线性回归（CPU）。 |
 | `models/svr.py` | 多输出 SVR 的 sklearn 包装器（CPU）。 |
@@ -202,11 +205,11 @@ ir-quant/
 
 | 文件 | 作用 |
 |---|---|
-| `backbone/__init__.py` | 导出 `CNN1DBackbone`。 |
+| `backbone/__init__.py` | 导出 `CNN1DBackbone` 和 `Transformer1DBackbone`。 |
 | `backbone/cnn1d.py` | 1D 卷积 + BatchNorm + ReLU + MaxPool + Dropout 主干。 |
+| `backbone/transformer1d.py` | patch embedding + 正弦位置编码 + TransformerEncoder 主干。 |
 | `backbone/unet1d.py` | `unet1d` 占位文件，尚未实现。 |
 | `backbone/mamba1d.py` | `mamba1d` 占位文件，尚未实现。 |
-| `backbone/spectral_transformer.py` | 光谱 Transformer 占位文件，尚未实现。 |
 | `head/__init__.py` | 导出 `RegressionHead`。 |
 | `head/regression_head.py` | 全局平均池化 + Dropout + Linear 回归头。 |
 
@@ -289,7 +292,7 @@ ir-quant/
 | `tests/test_experiment_finder.py` | 最新实验查找、路径解析、`best.pt`/`best.pkl` 和 model/dataset 匹配。 |
 | `tests/test_inference_io.py` | CSV/NPY 光谱读取、真实值读取、预处理校验和对比表输出。 |
 | `tests/test_metrics.py` | RMSEP/RMSE/MAE/R²/RPD 和 accumulator 一致性。 |
-| `tests/test_models.py` | PLSR/PCR/SVR 构建、预测和未知模型报错。 |
+| `tests/test_models.py` | `transformer1d` 前向、PLSR/PCR/SVR 构建、预测和未知模型报错。 |
 | `tests/test_new_datasets.py` | corn/marzipan/mango/cereal 新数据集读取和 split。 |
 | `tests/test_preprocess.py` | SNV/标准化/minmax/SG、split 无泄漏和单条推理预处理。 |
 | `tests/test_readers_matlab.py` | MATLAB 结构解包、类型校验、meta/axis 提取。 |
@@ -493,6 +496,18 @@ python scripts/batch_runner.py -m cnn1d --stage train
 python scripts/batch_runner.py -m cnn1d --stage train --datasets cgl corn_m5
 ```
 
+### Transformer1D
+
+`transformer1d` 和 `cnn1d` 使用同一个训练入口：
+
+```bash
+python main.py -m transformer1d -d cgl
+python test.py -m transformer1d -d cgl
+python infer.py -m transformer1d -d cgl
+```
+
+输入仍然是 `[batch, 1, 波长数]`。模型先用 `patch_size` 做一维 patch embedding，再经过正弦位置编码和 TransformerEncoder，最后复用回归头输出各组分。
+
 ### 其他模型：PLSR / PCR / SVR
 
 这些模型和 `cnn1d` 使用同一个训练入口，只是 `-m` 不同：
@@ -509,6 +524,7 @@ python main.py -m svr  -d milk
 
 ```text
 cnn1d.yaml
+transformer1d.yaml
 plsr.yaml
 pcr.yaml
 svr.yaml
@@ -776,6 +792,6 @@ python scripts/smoke_dataloaders.py
 ## 说明
 
 - `configs/model/unet1d.yaml`、`mamba1d.yaml` 目前为空；
-- `src/ir_quant/models/backbone/unet1d.py`、`mamba1d.py`、`spectral_transformer.py` 目前为空；
+- `src/ir_quant/models/backbone/unet1d.py`、`mamba1d.py` 目前为空；
 - `scripts/ablation.sh` 仍为消融实验占位；
 - `data/raw` 中的原始数据集来自公开光谱数据集，具体来源见 `docs/datasets.md`。
